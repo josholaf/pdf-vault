@@ -2,8 +2,9 @@
   "name": "pdf-vault",
   "version": "0.1.0",
   "private": true,
+  "description": "Offline PDF library – vault folders, highlights, bookmarks. PWA + Tauri.",
   "scripts": {
-    "serve": "npx --yes serve src -p 3000",
+    "serve": "python3 -m http.server 3000 --directory src",
     "icons": "node node_modules/@tauri-apps/cli/tauri.js icon app-icon.png",
     "dev": "node node_modules/@tauri-apps/cli/tauri.js dev",
     "build": "node node_modules/@tauri-apps/cli/tauri.js build"
