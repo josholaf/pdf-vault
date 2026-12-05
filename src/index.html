@@ -23,8 +23,6 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;backg
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 input{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:260px 1fr;height:100vh}
-
-/* sidebar */
 .side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
 .side-head{padding:14px 14px 8px;display:flex;align-items:center;gap:8px}
 .side-head h1{font-size:15px;margin:0;flex:1;letter-spacing:.2px}
@@ -35,11 +33,8 @@ input{font:inherit;color:inherit}
 .tree-row:hover{background:var(--accent-soft)}
 .tree-row.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .tree-row .tw{width:14px;text-align:center;color:var(--ink-soft);flex:none}
-.tree-kids{margin-left:16px;border-left:1px solid var(--line);padding-left:4px}
 .side-foot{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-soft)}
 .side-foot .grow{flex:1}
-
-/* main */
 .main{display:flex;flex-direction:column;overflow:hidden}
 .bar{display:flex;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
 .bar input[type=search]{flex:1;max-width:420px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);outline:none}
@@ -65,8 +60,6 @@ input{font:inherit;color:inherit}
 .empty b{color:var(--ink);display:block;margin-bottom:6px;font-size:17px}
 .btn{padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:14px;font-weight:600}
 .btn.ghost{background:none;color:var(--accent);border:1px solid var(--accent)}
-
-/* reader */
 .reader{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:10}
 .reader.open{display:flex}
 .r-bar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -166,6 +159,11 @@ input{font:inherit;color:inherit}
 'use strict';
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
+/* ---------- backend: browser (File System Access) or Tauri desktop ---------- */
+const TAURI = typeof window !== 'undefined' && !!window.__TAURI__;
+const TFs = TAURI ? window.__TAURI__.fs : null;
+const TDlg = TAURI ? window.__TAURI__.dialog : null;
+
 /* ---------- tiny helpers ---------- */
 const $ = id => document.getElementById(id);
 const LS = {
@@ -182,14 +180,14 @@ applyTheme(LS.get('pv.theme', matchMedia('(prefers-color-scheme: dark)').matches
 $('btnTheme').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
 /* ---------- vault state (data shape) ----------
-   folders: Map path -> FileSystemDirectoryHandle
-   pdfs: Array { path, name, handle }
-   sel: selected folder path ('' = whole vault)            */
+   folders: Map relPath -> browser dir handle | tauri abs path
+   pdfs: Array { path (rel), name, handle?, absPath? }
+   sel: selected folder relPath ('' = whole vault)          */
 const state = { folders: new Map(), pdfs: [], sel: '', view: LS.get('pv.view', 'grid'), query: '' };
 const HL_COLORS = ['--hl-yellow','--hl-green','--hl-blue','--hl-pink'];
 const HL_NAMES  = ['yellow','green','blue','pink'];
 
-/* ---------- IndexedDB handle store (remember the vault) ---------- */
+/* ---------- browser backend: IndexedDB handle store ---------- */
 function idb(){ return new Promise((res, rej) => { const r = indexedDB.open('pdfvault', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('kv');
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -197,37 +195,70 @@ async function idbSet(k, v){ const db = await idb(); return new Promise((res, re
 async function idbGet(k){ const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv','readonly'); const q = tx.objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 
 /* ---------- vault scanning ---------- */
-async function scanFolder(dir, prefix){
+async function scanBrowser(dir, prefix){
   for await (const entry of dir.values()) {
     const p = prefix + entry.name;
     if (entry.kind === 'directory') {
       state.folders.set(p, entry);
-      await scanFolder(entry, p + '/');
+      await scanBrowser(entry, p + '/');
     } else if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.pdf')) {
       state.pdfs.push({ path: p, name: entry.name, handle: entry });
     }
   }
 }
+async function scanTauri(dirPath, relPrefix){
+  const entries = await TFs.readDir(dirPath);
+  for (const e of entries) {
+    const childPath = e.path || (dirPath + '/' + e.name);
+    const p = relPrefix + e.name;
+    if (e.isDirectory) {
+      state.folders.set(p, childPath);
+      await scanTauri(childPath, p + '/');
+    } else if (e.name.toLowerCase().endsWith('.pdf')) {
+      state.pdfs.push({ path: p, name: e.name, absPath: childPath });
+    }
+  }
+}
 async function openVault(){
+  if (TAURI) {
+    const picked = await TDlg.open({ directory: true, multiple: false });
+    if (!picked) return;
+    state.folders = new Map([['', picked]]);
+    state.pdfs = []; state.sel = '';
+    await scanTauri(picked, '');
+    LS.set('pv.tauriVault', picked);
+    renderAll();
+    toast(`Vault: ${state.pdfs.length} PDF${state.pdfs.length === 1 ? '' : 's'}`);
+    return;
+  }
   if (!window.showDirectoryPicker) { toast('Folder access needs Chrome or Edge'); return; }
   try {
     const root = await showDirectoryPicker({ mode: 'readwrite' });
     state.folders = new Map([['', root]]);
     state.pdfs = []; state.sel = '';
-    await scanFolder(root, '');
+    await scanBrowser(root, '');
     await idbSet('vault', root);
     renderAll();
     toast(`Vault: ${state.pdfs.length} PDF${state.pdfs.length === 1 ? '' : 's'}`);
   } catch (e) { if (e.name !== 'AbortError') toast('Could not open folder'); }
 }
 async function restoreVault(){
+  if (TAURI) {
+    const p = LS.get('pv.tauriVault', '');
+    if (!p) return false;
+    try { if (!await TFs.exists(p)) return false; } catch { return false; }
+    state.folders = new Map([['', p]]);
+    await scanTauri(p, '');
+    renderAll();
+    return true;
+  }
   const root = await idbGet('vault');
   if (!root) return false;
   if ((await root.queryPermission({ mode: 'readwrite' })) !== 'granted') {
     if ((await root.requestPermission({ mode: 'readwrite' })) !== 'granted') return false;
   }
   state.folders = new Map([['', root]]);
-  await scanFolder(root, '');
+  await scanBrowser(root, '');
   renderAll();
   return true;
 }
@@ -235,9 +266,12 @@ async function newFolder(){
   const name = prompt('New folder name'); if (!name) return;
   const parent = state.folders.get(state.sel) || state.folders.get('');
   if (!parent) { toast('Open a vault first'); return; }
+  const rel = state.sel ? state.sel + '/' + name : name;
   try {
-    const dir = await parent.getDirectoryHandle(name, { create: true });
-    state.folders.set(state.sel ? state.sel + '/' + name : name, dir);
+    if (TAURI) { await TFs.mkdir(parent + '/' + name, { recursive: true }); }
+    else { await parent.getDirectoryHandle(name, { create: true }); }
+    state.folders.set(rel, TAURI ? parent + '/' + name : undefined);
+    if (TAURI) state.folders.set(rel, parent + '/' + name);
     renderAll();
   } catch { toast('Could not create folder'); }
 }
@@ -250,16 +284,16 @@ function renderTree(){
   const paths = [...state.folders.keys()].sort();
   const kidsOf = p => paths.filter(x => x !== p && (p === '' ? !x.includes('/') : x.startsWith(p + '/') && !x.slice(p.length + 1).includes('/')));
   let html = `<div class="tree-row ${state.sel === '' ? 'active' : ''}" data-p="" role="treeitem">📚 All PDFs <span style="color:var(--ink-soft);font-size:12px">(${state.pdfs.length})</span></div>`;
-  const draw = (p, depth) => {
+  const draw = p => {
     for (const k of kidsOf(p)) {
       const label = p === '' ? k : k.slice(p.length + 1);
       const open = LS.get('pv.open:' + k, false);
       html += `<div class="tree-row ${state.sel === k ? 'active' : ''}" data-p="${esc(k)}" role="treeitem" aria-expanded="${open}">
         <span class="tw">${open ? '▾' : '▸'}</span>📁 ${esc(label)}</div>`;
-      if (open) draw(k, depth + 1);
+      if (open) draw(k);
     }
   };
-  draw('', 0);
+  draw('');
   tree.innerHTML = html || '<div class="empty">No vault open</div>';
   tree.querySelectorAll('.tree-row').forEach(row => {
     row.onclick = () => {
@@ -315,11 +349,12 @@ async function openBook(path){
   const b = state.pdfs.find(x => x.path === path);
   if (!b) return;
   try {
-    const file = await b.handle.getFile();
-    const buf = await file.arrayBuffer();
-    R.pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let data;
+    if (TAURI) data = await TFs.readFile(b.absPath);
+    else data = await (await b.handle.getFile()).arrayBuffer();
+    R.pdf = await pdfjsLib.getDocument({ data }).promise;
     R.path = path; R.bs = bookState(path);
-    if (!R.bs.lastPages) { R.bs.lastPages = { pct: LS.get('pv:pct:' + path, 0) }; }
+    if (!R.bs.lastPages) R.bs.lastPages = { pct: LS.get('pv:pct:' + path, 0) };
     R.bs.page = Math.min(R.bs.page || 1, R.pdf.numPages);
     $('rTitle').textContent = b.name;
     $('rPage').max = R.pdf.numPages;
@@ -329,9 +364,9 @@ async function openBook(path){
     renderBm(); renderNotes(); renderHl(); loadOutline();
     openThumbs();
     await renderPage(R.bs.page);
-  } catch { toast('Could not open this PDF'); }
+  } catch (e) { console.error(e); toast('Could not open this PDF'); }
 }
-$('rBack').onclick = () => { $('reader').classList.remove('open'); R.pdf = null; R.path = ''; state.pdfs = state.pdfs; renderLibrary(); };
+$('rBack').onclick = () => { $('reader').classList.remove('open'); R.pdf = null; R.path = ''; renderLibrary(); };
 
 async function renderPage(n){
   if (!R.pdf) return;

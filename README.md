@@ -4,16 +4,11 @@ Offline PDF library: vault folders, highlights, comments, bookmarks, search, out
 
 Runs as a **desktop app** (Tauri) or an **installable web app** (PWA). pdf.js loads from CDN on first run and is then cached by the service worker, so it works offline after the first visit.
 
-## Status — v0.1.0
-
-**Web / PWA builds and runs.**
-Desktop (Tauri) structure is ready; compile needs a machine with recent Rust (≥1.80).
-
-### Features
-- Open a vault folder (Chrome/Edge File System Access); the folder is remembered across restarts
+## Features
+- Open a vault folder; the folder is remembered across restarts (browser and desktop)
 - Folder tree (expand/collapse, create subfolders), library grid + list, search
 - Reader: page navigation, page input, keyboard arrows
-- Text selection → highlight (4 colours), per-page notes
+- Text selection -> highlight (4 colours), per-page notes
 - Bookmarks, document outline, page thumbnails
 - Light / dark theme, progress bar per book, localStorage persistence
 - PWA installable + service worker cache
@@ -34,26 +29,28 @@ python3 -m http.server 3000 --directory src
 ```
 
 Open http://localhost:3000 in Chrome or Edge.
-Use “Install” in the address bar for the PWA.
+Use "Install" in the address bar for the PWA.
 Folder access (read/write) requires Chrome / Edge.
 
-## Desktop (Tauri)
+## Desktop (Tauri) - build the installer
 
 ```bash
 npm install
-npm run icons    # once
-npm run dev      # live window
-npm run build    # installers in src-tauri/target/release/bundle/
+npm run icons   # writes src-tauri/icons/ (no deps, no source image needed)
+npm run dev     # live window for testing
+npm run build   # installers in src-tauri/target/release/bundle/
 ```
 
+The Windows installer lands in src-tauri/target/release/bundle/nsis/ (and msi/).
 Requires Node 18+, Rust (rustup, recent stable), and [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ## Layout
 
 ```
-src/                 frontend (single HTML, pdf.js from CDN + SW cache)
+src/                   frontend (single HTML, pdf.js from CDN + SW cache)
   index.html
-src-tauri/           Rust shell
+scripts/gen-icons.mjs  icon generator (pure Node, writes every format)
+src-tauri/             Rust shell
 ```
 
 ## License
