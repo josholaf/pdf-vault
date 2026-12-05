@@ -2,20 +2,20 @@
 
 Offline PDF library: vault folders, highlights, comments, bookmarks, search, outline and thumbnails.
 
-Runs as a **desktop app** (Tauri) or an **installable web app** (PWA). pdf.js is bundled, so it works offline.
+Runs as a **desktop app** (Tauri) or an **installable web app** (PWA). pdf.js loads from CDN on first run and is then cached by the service worker, so it works offline after the first visit.
 
-## Status — v0.1.0 draft
+## Status — v0.1.0
 
-**Web / PWA builds and runs.**  
+**Web / PWA builds and runs.**
 Desktop (Tauri) structure is ready; compile needs a machine with recent Rust (≥1.80).
 
-### Features in this draft
-- Open a vault folder (or drop / add individual PDFs)
-- Library grid + list, search, folder tree
-- Reader with text selection → highlight (4 colours) + notes
-- Bookmarks, find-in-book, outline, page thumbnails
-- Light / system dark theme
-- Progress bar per book, localStorage persistence
+### Features
+- Open a vault folder (Chrome/Edge File System Access); the folder is remembered across restarts
+- Folder tree (expand/collapse, create subfolders), library grid + list, search
+- Reader: page navigation, page input, keyboard arrows
+- Text selection → highlight (4 colours), per-page notes
+- Bookmarks, document outline, page thumbnails
+- Light / dark theme, progress bar per book, localStorage persistence
 - PWA installable + service worker cache
 
 ### Not yet
@@ -23,6 +23,7 @@ Desktop (Tauri) structure is ready; compile needs a machine with recent Rust (�
 - Stats / duplicate finder
 - Reader sepia/dark page modes
 - TOC editor, OCR, region-as-image
+- Drag-and-drop into folders (use your file manager for moves)
 
 ## Run (web)
 
@@ -32,9 +33,9 @@ python3 -m http.server 3000 --directory src
 # or: npx serve src
 ```
 
-Open http://localhost:3000 in Chrome or Edge.  
-Use “Install” in the address bar for the PWA.  
-Folder access (write) requires Chrome / Edge.
+Open http://localhost:3000 in Chrome or Edge.
+Use “Install” in the address bar for the PWA.
+Folder access (read/write) requires Chrome / Edge.
 
 ## Desktop (Tauri)
 
@@ -50,11 +51,8 @@ Requires Node 18+, Rust (rustup, recent stable), and [Tauri prerequisites](https
 ## Layout
 
 ```
-src/                 frontend (single HTML + local pdf.js)
+src/                 frontend (single HTML, pdf.js from CDN + SW cache)
   index.html
-  vendor/pdf.min.js
-  vendor/pdf.worker.min.js
-  …
 src-tauri/           Rust shell
 ```
 
