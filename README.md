@@ -13,10 +13,3 @@ Runs as a **desktop app** (Tauri) or an **installable web app** (PWA). pdf.js is
 - Data stored in `.pdfvault.json` at the root of your vault (localStorage as backup)
 - Sync the vault folder with Syncthing / Dropbox / etc. to move between devices
 
-## Not built yet
-
-- Table-of-contents editor
-- Region copy as image
-- OCR
-
-
