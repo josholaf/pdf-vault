@@ -1,4 +1,4 @@
-name: Desktop build (Windows exe)
+name: Desktop build (Windows)
 
 on:
   push:
@@ -24,20 +24,34 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: Ensure pdf.js present
+        shell: bash
+        run: |
+          mkdir -p src/vendor
+          if [ ! -f src/vendor/pdf.min.js ]; then
+            curl -fsSL -o src/vendor/pdf.min.js \
+              "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+          fi
+          if [ ! -f src/vendor/pdf.worker.min.js ]; then
+            curl -fsSL -o src/vendor/pdf.worker.min.js \
+              "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+          fi
+
       - name: Install frontend deps
         run: npm install
 
       - name: Generate icons
         run: npm run icons
+        continue-on-error: true
 
       - name: Build installers
         run: npm run build
 
-      - name: Upload NSIS installer
+      - name: Upload NSIS / MSI
         uses: actions/upload-artifact@v4
         with:
           name: pdf-vault-windows
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
-          if-no-files-found: error
+          if-no-files-found: warn

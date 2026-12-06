@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure pdf.js worker present
+        run: |
+          mkdir -p src/vendor
+          if [ ! -f src/vendor/pdf.min.js ]; then
+            curl -fsSL -o src/vendor/pdf.min.js \
+              "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+          fi
+          if [ ! -f src/vendor/pdf.worker.min.js ]; then
+            curl -fsSL -o src/vendor/pdf.worker.min.js \
+              "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+          fi
+          ls -la src/vendor/
+
+      - name: Package web app
+        run: |
+          cd src
+          zip -r ../pdf-vault-web.zip .
+          ls -la ../pdf-vault-web.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          name: PDF Vault ${{ github.event.inputs.version || github.ref_name }}
+          draft: false
+          generate_release_notes: true
+          body: |
+            ## PDF Vault ${{ github.event.inputs.version || github.ref_name }}
+
+            Offline PDF library (PWA).
+
+            ### Web / PWA
+            - Download `pdf-vault-web.zip`
+            - Unzip and open `index.html` in Chrome/Edge, or serve the folder with any static server
+            - Or use GitHub Pages if enabled
+
+            ### Features
+            - Vault folders, library, search
+            - Reader with highlights, notes, bookmarks, find-in-book, outline, thumbnails
+            - Works offline once assets are cached
+
+            Desktop installers (Windows) are produced by the separate Desktop build workflow.
+          files: |
+            pdf-vault-web.zip

@@ -2,55 +2,61 @@
 
 Offline PDF library: vault folders, highlights, comments, bookmarks, search, outline and thumbnails.
 
-Runs as a **desktop app** (Tauri) or an **installable web app** (PWA). pdf.js loads from CDN on first run and is then cached by the service worker, so it works offline after the first visit.
+Runs as a **desktop app** (Tauri) or an **installable web app** (PWA).
 
-## Features
-- Open a vault folder; the folder is remembered across restarts (browser and desktop)
-- Folder tree (expand/collapse, create subfolders), library grid + list, search
-- Reader: page navigation, page input, keyboard arrows
-- Text selection -> highlight (4 colours), per-page notes
-- Bookmarks, document outline, page thumbnails
-- Light / dark theme, progress bar per book, localStorage persistence
-- PWA installable + service worker cache
+## Status — v0.1.0
+
+**Web / PWA ready.**  
+Desktop builds run on GitHub Actions (Windows runner).
+
+### Features
+- Open a vault folder (or drop / add individual PDFs)
+- Library grid + list, search, folder tree
+- Reader: text selection → highlight (4 colours) + notes
+- Bookmarks, find-in-book, outline, page thumbnails
+- Light / system dark theme
+- Progress per book (localStorage)
+- PWA installable + service worker
 
 ### Not yet
-- Tags / favourites / reading status filters
-- Stats / duplicate finder
-- Reader sepia/dark page modes
-- TOC editor, OCR, region-as-image
-- Drag-and-drop into folders (use your file manager for moves)
+- Tags / favourites / reading status
+- Stats / duplicates
+- Reader sepia / dark page modes
+- TOC editor, OCR
 
-## Run (web)
+## Use the release (no local build needed)
+
+1. Go to **[Releases](https://github.com/josholaf/pdf-vault/releases)**
+2. Download `pdf-vault-web.zip`
+3. Unzip and open `index.html` in **Chrome or Edge** (or serve the folder)
+
+To create / refresh a release:  
+**Actions → Release → Run workflow** → enter `v0.1.0` (or any `v*`).
+
+## Desktop (Windows)
+
+The **Desktop build (Windows)** workflow produces `.exe` / `.msi` installers as artifacts.  
+Trigger it from the Actions tab (or it runs on every push to `main`).
+
+## Develop locally
 
 ```bash
-# from project root
+# Web only
 python3 -m http.server 3000 --directory src
-# or: npx serve src
-```
 
-Open http://localhost:3000 in Chrome or Edge.
-Use "Install" in the address bar for the PWA.
-Folder access (read/write) requires Chrome / Edge.
-
-## Desktop (Tauri) - build the installer
-
-```bash
+# Full Tauri (needs Node 18+, Rust via rustup)
 npm install
-npm run icons   # writes src-tauri/icons/ (no deps, no source image needed)
-npm run dev     # live window for testing
-npm run build   # installers in src-tauri/target/release/bundle/
+npm run icons
+npm run dev
+npm run build
 ```
-
-The Windows installer lands in src-tauri/target/release/bundle/nsis/ (and msi/).
-Requires Node 18+, Rust (rustup, recent stable), and [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ## Layout
 
 ```
-src/                   frontend (single HTML, pdf.js from CDN + SW cache)
-  index.html
-scripts/gen-icons.mjs  icon generator (pure Node, writes every format)
-src-tauri/             Rust shell
+src/                 frontend + local pdf.js
+src-tauri/           Tauri / Rust shell
+.github/workflows/   CI: Windows desktop + Release
 ```
 
 ## License
