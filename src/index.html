@@ -380,12 +380,15 @@ async function renderPage(n){
   canvas.style.width = vp.width + 'px'; canvas.style.height = vp.height + 'px';
   const wrap = $('pageWrap');
   wrap.innerHTML = ''; wrap.appendChild(canvas);
-  page.render({ canvasContext: canvas.getContext('2d'), viewport: page.getViewport({ scale: R.scale * devicePixelRatio }), transform: devicePixelRatio !== 1 ? [devicePixelRatio,0,0,devicePixelRatio,0,0] : null });
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport: page.getViewport({ scale: R.scale * devicePixelRatio }), transform: devicePixelRatio !== 1 ? [devicePixelRatio,0,0,devicePixelRatio,0,0] : null }).promise;
+  if (seq !== R.renderSeq) return;
   const tc = await page.getTextContent();
   const tl = document.createElement('div');
   tl.className = 'textLayer'; tl.style.width = vp.width + 'px'; tl.style.height = vp.height + 'px';
   wrap.appendChild(tl);
-  pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp });
+  const textTask = pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp });
+  if (textTask && textTask.promise) await textTask.promise;
+  if (seq !== R.renderSeq) return;
   paintHighlights(tl, n);
   R.bs.page = n; R.bs.lastPages.pct = Math.round(n / R.pdf.numPages * 100);
   LS.set('pv:book:' + R.path, R.bs); LS.set('pv:pct:' + R.path, R.bs.lastPages.pct);
