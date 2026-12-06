@@ -19,7 +19,7 @@ env:
 
 jobs:
   release:
-    name: Build desktop and web packages, then publish
+    name: Build Windows installers and web package, then publish
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -38,16 +38,7 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Install frontend dependencies
-        run: npm install
-
-      - name: Generate application icons
-        run: npm run icons
-
-      - name: Build Windows desktop installers
-        run: npm run build
-
-      - name: Ensure PDF.js worker files are present
+      - name: Ensure PDF.js files are present
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "src/vendor" | Out-Null
@@ -58,6 +49,15 @@ jobs:
             curl.exe -fsSL -o "src/vendor/pdf.worker.min.js" "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
           }
           Get-ChildItem "src/vendor"
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Generate application icons
+        run: npm run icons
+
+      - name: Build Windows desktop installers
+        run: npm run build
 
       - name: Package web app
         shell: pwsh
@@ -79,7 +79,7 @@ jobs:
           body: |
             ## PDF Vault test release
 
-            This prerelease contains both Windows desktop installers and the offline web/PWA package.
+            This prerelease includes Windows desktop installers and the offline web/PWA package.
 
             ### Windows desktop
             - Install the .exe (NSIS) or .msi package.
@@ -87,7 +87,7 @@ jobs:
 
             ### Web / PWA
             - Download and extract pdf-vault-web.zip.
-            - Open index.html in a browser or serve the extracted folder with a static web server.
+            - Open index.html in Chrome/Edge, or serve the extracted folder over localhost/HTTPS.
             - PDF.js runtime files are included in src/vendor.
           files: |
             src-tauri/target/release/bundle/nsis/*.exe
