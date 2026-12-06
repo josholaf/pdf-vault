@@ -1,57 +1,72 @@
 # PDF Vault
 
-Offline PDF library: vault folders, highlights, comments, bookmarks, search, outline and thumbnails.
+A local-first PDF library for organising documents into folders and reading them with bookmarks, notes and highlights.
 
-Runs as a **desktop app** (Tauri) or an **installable web app** (PWA). pdf.js loads from CDN on first run and is then cached by the service worker, so it works offline after the first visit.
+PDF Vault is available as a Windows desktop application (Tauri) and as an installable web app (PWA). Your PDF files stay in the vault folder you choose; reading annotations and progress are stored locally on the device.
 
 ## Features
-- Open a vault folder; the folder is remembered across restarts (browser and desktop)
-- Folder tree (expand/collapse, create subfolders), library grid + list, search
-- Reader: page navigation, page input, keyboard arrows
-- Text selection -> highlight (4 colours), per-page notes
-- Bookmarks, document outline, page thumbnails
-- Light / dark theme, progress bar per book, localStorage persistence
-- PWA installable + service worker cache
 
-### Not yet
-- Tags / favourites / reading status filters
-- Stats / duplicate finder
-- Reader sepia/dark page modes
-- TOC editor, OCR, region-as-image
-- Drag-and-drop into folders (use your file manager for moves)
+- **Local PDF library** — open an existing folder and browse PDFs in a folder tree
+- **Grid and list views** — search your library and switch between layouts
+- **PDF reader** — page navigation, document outline and page thumbnails
+- **Reading tools** — text highlights in four colours, per-page notes and bookmarks
+- **Reading progress** — remembers the last page and progress for each document
+- **Light and dark themes**
+- **Offline-ready PWA** — the app shell and PDF.js are cached after the first successful load
 
-## Run (web)
+## Test build
+
+The first test release is distributed as Windows installers:
+
+- `.exe` — NSIS installer
+- `.msi` — Windows Installer package
+
+Download the installers from the **Assets** section of a [GitHub Release](https://github.com/josholaf/pdf-vault/releases). These are early test builds; back up important PDFs and do not rely on this version as the only copy of annotations or reading records.
+
+## Run as a web app
+
+Use a current version of Chrome or Edge. Folder access uses the File System Access API and requires a secure context (localhost or HTTPS).
 
 ```bash
-# from project root
 python3 -m http.server 3000 --directory src
-# or: npx serve src
 ```
 
-Open http://localhost:3000 in Chrome or Edge.
-Use "Install" in the address bar for the PWA.
-Folder access (read/write) requires Chrome / Edge.
+Open http://localhost:3000 and choose **Open vault**.
 
-## Desktop (Tauri) - build the installer
+## Build the Windows desktop app
+
+Requirements: Node.js 20, Rust stable, and the [Tauri Windows prerequisites](https://tauri.app/start/prerequisites/).
 
 ```bash
 npm install
-npm run icons   # writes src-tauri/icons/ (no deps, no source image needed)
-npm run dev     # live window for testing
-npm run build   # installers in src-tauri/target/release/bundle/
+npm run icons
+npm run dev
 ```
 
-The Windows installer lands in src-tauri/target/release/bundle/nsis/ (and msi/).
-Requires Node 18+, Rust (rustup, recent stable), and [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+To build installers:
 
-## Layout
+```bash
+npm run build
+```
 
+Installers are written to `src-tauri/target/release/bundle/nsis/` and `src-tauri/target/release/bundle/msi/`.
+
+## Release process
+
+Push a version tag to build and publish a prerelease automatically:
+
+```bash
+git tag v0.1.0-test
+git push origin v0.1.0-test
 ```
-src/                   frontend (single HTML, pdf.js from CDN + SW cache)
-  index.html
-scripts/gen-icons.mjs  icon generator (pure Node, writes every format)
-src-tauri/             Rust shell
-```
+
+GitHub Actions builds both Windows installer formats and attaches them to the prerelease.
+
+## Current limitations
+
+- PDF.js is loaded from a CDN on first use; offline reading requires that it has been cached successfully.
+- Folder access in the browser is currently supported in Chromium-based browsers.
+- OCR, tags, duplicate detection, advanced reading modes and drag-and-drop organisation are not included yet.
 
 ## License
 
